@@ -20,27 +20,26 @@ jobs:
       - name: Extract Unity project
         id: extract
         run: |
-          mkdir -p extracted
-          ZIP=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+          mkdir -p "$RUNNER_TEMP/osushitel"
+
+          ZIP=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -iname "*.zip" | head -n 1)
 
           if [ -z "$ZIP" ]; then
             echo "ZIP archive not found!"
             exit 1
           fi
 
-          echo "Found archive: $ZIP"
-          unzip -q "$ZIP" -d extracted
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/osushitel"
 
-          PROJECT_FILE=$(find extracted -name ProjectVersion.txt | head -n 1)
+          PROJECT_FILE=$(find "$RUNNER_TEMP/osushitel" -name ProjectVersion.txt | head -n 1)
 
           if [ -z "$PROJECT_FILE" ]; then
-            echo "Unity project not found in archive!"
+            echo "Unity project not found!"
             exit 1
           fi
 
           PROJECT_PATH=$(dirname "$(dirname "$PROJECT_FILE")")
           echo "project_path=$PROJECT_PATH" >> "$GITHUB_OUTPUT"
-          echo "Unity project: $PROJECT_PATH"
 
       - name: Build Android APK
         uses: game-ci/unity-builder@v4
@@ -50,13 +49,15 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           projectPath: ${{ steps.extract.outputs.project_path }}
+          unityVersion: 6000.0.32f1
           targetPlatform: Android
-          buildPath: build/Android
-          androidAppBundle: false
+          buildsPath: build
+          buildName: Osushitel
+          allowDirtyBuild: true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Osushitel-Android-APK
-          path: build/Android/**/*.apk
+          path: build/**/*.apk
           if-no-files-found: error
