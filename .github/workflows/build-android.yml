@@ -16,11 +16,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Extract Unity project
         id: extract
         run: |
-          mkdir -p "$RUNNER_TEMP/osushitel"
+          mkdir -p "$GITHUB_WORKSPACE/extracted"
 
           ZIP=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -iname "*.zip" | head -n 1)
 
@@ -29,9 +31,10 @@ jobs:
             exit 1
           fi
 
-          unzip -q "$ZIP" -d "$RUNNER_TEMP/osushitel"
+          echo "Found archive: $ZIP"
+          unzip -q "$ZIP" -d "$GITHUB_WORKSPACE/extracted"
 
-          PROJECT_FILE=$(find "$RUNNER_TEMP/osushitel" -name ProjectVersion.txt | head -n 1)
+          PROJECT_FILE=$(find "$GITHUB_WORKSPACE/extracted" -name ProjectVersion.txt | head -n 1)
 
           if [ -z "$PROJECT_FILE" ]; then
             echo "Unity project not found!"
@@ -40,6 +43,8 @@ jobs:
 
           PROJECT_PATH=$(dirname "$(dirname "$PROJECT_FILE")")
           echo "project_path=$PROJECT_PATH" >> "$GITHUB_OUTPUT"
+
+          echo "Unity project found: $PROJECT_PATH"
 
       - name: Build Android APK
         uses: game-ci/unity-builder@v4
