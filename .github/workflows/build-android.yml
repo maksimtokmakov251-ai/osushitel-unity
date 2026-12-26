@@ -1,0 +1,62 @@
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "*.zip"
+      - ".github/workflows/build-android.yml"
+
+jobs:
+  build:
+    name: Build Unity Android
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Unity project
+        id: extract
+        run: |
+          mkdir -p extracted
+          ZIP=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP" ]; then
+            echo "ZIP archive not found!"
+            exit 1
+          fi
+
+          echo "Found archive: $ZIP"
+          unzip -q "$ZIP" -d extracted
+
+          PROJECT_FILE=$(find extracted -name ProjectVersion.txt | head -n 1)
+
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "Unity project not found in archive!"
+            exit 1
+          fi
+
+          PROJECT_PATH=$(dirname "$(dirname "$PROJECT_FILE")")
+          echo "project_path=$PROJECT_PATH" >> "$GITHUB_OUTPUT"
+          echo "Unity project: $PROJECT_PATH"
+
+      - name: Build Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ steps.extract.outputs.project_path }}
+          targetPlatform: Android
+          buildPath: build/Android
+          androidAppBundle: false
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Osushitel-Android-APK
+          path: build/Android/**/*.apk
+          if-no-files-found: error
